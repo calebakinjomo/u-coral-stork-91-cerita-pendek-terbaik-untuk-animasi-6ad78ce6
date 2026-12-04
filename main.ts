@@ -38,6 +38,13 @@ const chars = [...story].length;
 if (chars < 1 || chars > 1000) {
   throw new Error(`entry must be 1-1000 characters, got ${chars}`);
 }
+// Byte guard: the tie-break favours the smaller text, so keep the entry
+// within 1000 bytes too — a later story edit with multi-byte characters
+// could stay under the character cap while blowing the byte budget.
+const bytes = Buffer.byteLength(story, "utf8");
+if (bytes > 1000) {
+  throw new Error(`entry must be at most 1000 bytes, got ${bytes}`);
+}
 if (story.trim().length === 0) {
   throw new Error("entry must not be whitespace-only");
 }
@@ -53,6 +60,11 @@ const readBack = readFileSync("/output/entry.txt");
 const expected = Buffer.from(story, "utf8");
 if (!readBack.equals(expected)) {
   throw new Error("byte verification failed: /output/entry.txt differs from the story");
+}
+// Check the bytes on disk directly, not just the in-memory string: a
+// write-time transformation (e.g. an appended newline) must fail here.
+if (readBack.length === 0 || readBack[readBack.length - 1] === 0x0a) {
+  throw new Error("byte verification failed: /output/entry.txt is empty or ends with a newline");
 }
 
 const sha256 = createHash("sha256").update(readBack).digest("hex");
